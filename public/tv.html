@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>จอทีวี · คิวเพลง YouTube</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#060d20;--card:#0d1a38;--line:#1b2f5c;--txt:#e9efff;--mut:#8ea2cc;--acc:#3d8bff;--ok:#2fd6a3}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Prompt,system-ui,sans-serif;overflow:hidden}
+  .app{display:grid;grid-template-columns:1fr 400px;height:100vh;gap:16px;padding:16px}
+  .stage{position:relative;background:#000;border-radius:18px;overflow:hidden;min-height:0}
+  #player{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;
+        background:radial-gradient(circle at 25% 15%,#1a3f86 0,#060d20 65%);z-index:2}
+  .idle h1{margin:0;font-size:clamp(26px,3.4vw,52px);font-weight:700}
+  .idle p{margin:0;color:var(--mut);font-size:clamp(16px,1.5vw,24px)}
+  .idle .qr{width:min(42vh,380px);height:min(42vh,380px);background:#fff;padding:14px;border-radius:18px}
+  .hidden{display:none!important}
+  .ribbon{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;gap:16px;padding:14px 18px;
+          background:linear-gradient(transparent,rgba(0,0,0,.85));pointer-events:none;opacity:0;transition:opacity .4s}
+  .ribbon.show{opacity:1}
+  .ribbon .t{font-size:20px}
+  .side{display:flex;flex-direction:column;gap:14px;min-height:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .qrbox{display:flex;gap:14px;align-items:center}
+  .qrbox .qr{width:132px;height:132px;background:#fff;border-radius:12px;padding:6px;flex:none}
+  .qr svg{width:100%;height:100%;display:block}
+  .qrbox b{font-size:19px;display:block;line-height:1.35}
+  .qrurl{color:var(--mut);font-size:12px;word-break:break-all;margin-top:6px}
+  .code{display:inline-block;margin-top:8px;background:#1c3366;border-radius:8px;padding:2px 10px;font-weight:600;letter-spacing:2px}
+  .head{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:14px;margin-bottom:10px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+  .now{display:flex;gap:12px}
+  .now img{width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#122}
+  .t{font-weight:600;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .s{color:var(--mut);font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar{height:5px;background:#203462;border-radius:4px;margin:12px 0 6px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .9s linear}
+  .times{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+  .queue{flex:1;min-height:0;display:flex;flex-direction:column}
+  .list{overflow:auto;flex:1;margin:0 -6px;padding:0 6px}
+  .row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff0d}
+  .row .n{width:22px;color:var(--mut);text-align:center;font-size:13px;flex:none}
+  .row img{width:88px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;flex:none;background:#122}
+  .row .info{min-width:0;flex:1}
+  .row .act{display:none;gap:4px}
+  .row:hover .act{display:flex}
+  .empty{color:var(--mut);text-align:center;padding:30px 0}
+  .ctrl{display:flex;gap:8px}
+  button{font:inherit;color:var(--txt);background:#1c3366;border:1px solid #2a4580;border-radius:10px;padding:8px 12px;cursor:pointer}
+  button:hover{background:#25427f}
+  .mini{padding:3px 8px;font-size:12px}
+  .overlay{position:fixed;inset:0;z-index:50;background:rgba(3,8,20,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;cursor:pointer;text-align:center}
+  .overlay .big{font-size:44px;font-weight:700}
+  .overlay .play{width:110px;height:110px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-size:48px}
+  .toast{position:fixed;left:50%;top:24px;transform:translateX(-50%);background:#14264f;border:1px solid #2d4c8f;padding:12px 18px;border-radius:12px;z-index:60;opacity:0;transition:opacity .3s;pointer-events:none}
+  .toast.show{opacity:1}
+  @media (max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:45vh 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <div id="player"></div>
+    <div class="idle" id="idle">
+      <div class="qr"></div>
+      <h1>สแกนแล้วใส่เพลงได้เลย</h1>
+      <p>ค้นหาเพลงหรือวางลิงก์ YouTube จากมือถือของคุณ</p>
+    </div>
+    <div class="ribbon" id="ribbon"><span>▶ เพลงถัดไป:</span><span class="t" id="ribbonT"></span></div>
+  </div>
+
+  <aside class="side">
+    <div class="card qrbox">
+      <div class="qr"></div>
+      <div>
+        <b>สแกนเพื่อเลือกเพลง<br>จาก YouTube</b>
+        <span class="code" id="code"></span>
+        <div class="qrurl"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="head"><span>กำลังเล่นบนจอใหญ่</span><span><span class="dot"></span><span id="online">0</span> ออนไลน์</span></div>
+      <div id="now"></div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="times"><span id="tCur">0:00</span><span id="tState">–</span><span id="tDur">0:00</span></div>
+      <div class="ctrl" style="margin-top:10px">
+        <button id="btnPlay">⏯ เล่น/หยุด</button>
+        <button id="btnSkip">⏭ ข้าม</button>
+        <button id="btnFs">⛶ เต็มจอ</button>
+      </div>
+    </div>
+
+    <div class="card queue">
+      <div class="head"><span>คิวถัดไป</span><span id="qCount">0 เพลง</span></div>
+      <div class="list" id="list"></div>
+    </div>
+  </aside>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="play">▶</div>
+  <div class="big">แตะเพื่อเริ่มเล่น</div>
+  <div style="color:#8ea2cc">เบราว์เซอร์ต้องให้กดหนึ่งครั้งก่อนจึงจะเล่นเสียงได้</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); };
+const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
+let toastTimer;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500); }
+
+// ----- room -----
+let room = new URLSearchParams(location.search).get('room') || store.get('tvRoom');
+if (!room) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; room = Array.from({length:4}, () => a[Math.floor(Math.random()*a.length)]).join(''); }
+room = room.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+store.set('tvRoom', room);
+history.replaceState(null, '', '/tv?room=' + room);
+$('#code').textContent = 'ห้อง ' + room;
+
+fetch('/api/qr?room=' + room).then((r) => r.json()).then(({ url, svg }) => {
+  document.querySelectorAll('.qr').forEach((e) => e.innerHTML = svg);
+  document.querySelectorAll('.qrurl').forEach((e) => e.textContent = url.replace(/^https?:\/\//, ''));
+});
+
+// ----- socket -----
+const socket = io();
+let state = null;
+socket.on('connect', () => socket.emit('join', { room, role: 'tv' }));
+socket.on('disconnect', () => toast('หลุดการเชื่อมต่อ กำลังเชื่อมใหม่…'));
+socket.on('state', (s) => { state = s; render(); sync(); });
+
+// ----- YouTube player -----
+let player = null, ready = false, loadedId = null, started = false;
+const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('player', {
+    width: '100%', height: '100%',
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3 },
+    events: {
+      onReady: () => { ready = true; sync(); },
+      onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED && loadedId) socket.emit('ended', loadedId); },
+      onError: () => {
+        const id = loadedId;
+        toast('วิดีโอนี้เล่นบนจอไม่ได้ (เจ้าของปิดการฝังไว้) ข้ามไปเพลงถัดไป');
+        setTimeout(() => socket.emit('ended', id), 2000);
+      },
+    },
+  });
+};
+
+function sync() {
+  if (!ready || !state) return;
+  const cur = state.current;
+  $('#idle').classList.toggle('hidden', !!cur);
+  if (!cur) { if (loadedId) { player.stopVideo(); loadedId = null; } return; }
+  if (cur.id !== loadedId) {
+    loadedId = cur.id;
+    if (started) player.loadVideoById(cur.videoId); else player.cueVideoById(cur.videoId);
+  }
+}
+
+$('#overlay').addEventListener('click', () => {
+  started = true; $('#overlay').classList.add('hidden');
+  if (ready && loadedId) player.playVideo();
+});
+
+// ----- progress -----
+let tick = 0;
+setInterval(() => {
+  if (!ready || !loadedId || !player.getCurrentTime) return;
+  const t = player.getCurrentTime() || 0, d = player.getDuration() || 0;
+  const st = player.getPlayerState();
+  const paused = st !== YT.PlayerState.PLAYING;
+  $('#barFill').style.width = d ? (t / d * 100) + '%' : '0';
+  $('#tCur').textContent = fmt(t); $('#tDur').textContent = fmt(d);
+  $('#tState').textContent = paused ? 'หยุดชั่วคราว' : 'กำลังเล่น';
+  // แสดงเพลงถัดไปเมื่อใกล้จบ
+  const next = state && state.queue[0];
+  $('#ribbon').classList.toggle('show', !!(next && d && d - t < 20 && d - t > 0));
+  if (next) $('#ribbonT').textContent = next.title + (next.by ? '  ·  ' + next.by : '');
+  if (++tick % 2 === 0) socket.emit('progress', { itemId: loadedId, t, d, paused });
+}, 1000);
+
+// ----- render -----
+function render() {
+  $('#online').textContent = state.online;
+  const c = state.current;
+  $('#now').innerHTML = c
+    ? `<div class="now"><img src="${esc(c.thumb)}" alt=""><div style="min-width:0"><div class="t">${esc(c.title)}</div>
+       <div class="s">${esc(c.channel)}${c.duration ? ' ' + esc(c.duration) : ''}</div><div class="s">ขอโดย ${esc(c.by)}</div></div></div>`
+    : `<div class="empty" style="padding:10px 0">ยังไม่มีเพลง — สแกน QR เพื่อเพิ่มเพลง</div>`;
+  if (!c) { $('#barFill').style.width = '0'; $('#tCur').textContent = '0:00'; $('#tDur').textContent = '0:00'; $('#tState').textContent = '–'; }
+  $('#qCount').textContent = state.queue.length + ' เพลง';
+  $('#list').innerHTML = state.queue.length
+    ? state.queue.map((q, i) => `<div class="row"><span class="n">${i + 1}</span><img src="${esc(q.thumb)}" alt="">
+        <div class="info"><div class="t" style="font-size:14px">${esc(q.title)}</div><div class="s">${esc(q.channel)} ${esc(q.duration)} · ${esc(q.by)}</div></div>
+        <div class="act">${i ? `<button class="mini" data-top="${q.id}" title="เล่นถัดไป">⬆</button>` : ''}<button class="mini" data-del="${q.id}" title="ลบ">✕</button></div></div>`).join('')
+    : '<div class="empty">คิวว่าง</div>';
+}
+
+$('#list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.del) socket.emit('remove', b.dataset.del);
+  if (b.dataset.top) socket.emit('moveTop', b.dataset.top);
+});
+$('#btnSkip').onclick = () => socket.emit('skip');
+$('#btnPlay').onclick = () => { if (!ready) return; player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo(); };
+$('#btnFs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'n' || e.key === 'N') socket.emit('skip');
+  if (e.key === 'f' || e.key === 'F') $('#btnFs').click();
+  if (e.key === ' ') { e.preventDefault(); $('#btnPlay').click(); }
+});
+</script>
+</body>
+</html>
