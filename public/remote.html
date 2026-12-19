@@ -94,7 +94,7 @@ const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s
 const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch {} } };
 let toastTimer;
 function toast(msg, err){ const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3000); }
-const parseId = (s) => { const m = String(s || '').match(/(?:youtube\.com|youtu\.be)\S*?(?:[?&]v=|youtu\.be\/|\/shorts\/|\/embed\/|\/live\/|\/v\/)([\w-]{11})/); return m ? m[1] : null; };
+const parseId = (s) => { const m = String(s || '').match(/youtu\.be\/([\w-]{11})|youtube(?:-nocookie)?\.com\/\S*?(?:[?&]v=|shorts\/|embed\/|live\/|v\/)([\w-]{11})/i); return m ? (m[1] || m[2]) : null; };
 
 const room = (location.pathname.split('/')[2] || '').toUpperCase();
 $('#room').textContent = room;
@@ -168,6 +168,7 @@ $('#form').addEventListener('submit', async (e) => {
   const q = $('#q').value.trim(); if (!q) return;
   const id = parseId(q);
   if (id) { addSong(id); $('#q').value = ''; showTab('queue'); return; }
+  if (/youtu\.?be/i.test(q)) { toast(/list=/.test(q) ? 'นี่เป็นลิงก์เพลย์ลิสต์ ให้เปิดเพลงที่ต้องการก่อน แล้วกดแชร์ลิงก์ของเพลงนั้น' : 'อ่านลิงก์นี้ไม่ได้ ลองกดแชร์จากแอป YouTube แล้วคัดลอกลิงก์ใหม่', true); return; }
   showTab('results');
   $('#results').innerHTML = '<div class="empty"><span class="spin"></span> กำลังค้นหา…</div>';
   $('#q').blur();
